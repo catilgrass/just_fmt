@@ -7,14 +7,24 @@ readme = "README.md"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/catilgrass/just_fmt"
 
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
+
+categories = ["text-processing"]
+keywords = [
+    "format",
+    "path",
+    "text",
+    "naming-case"
+]
 
 [dependencies.strip-ansi-escapes]
 version = "0.2.1"
 optional = true
 
 [features]
-default = []
-all = [ "strip-ansi" ]
+default = [ "case-fmt", "path-fmt" ]
+case-fmt = []
+path-fmt = []
+all = [ "strip-ansi", "case-fmt", "path-fmt" ]
 strip-ansi = ["dep:strip-ansi-escapes"]

@@ -1,7 +1,30 @@
 use std::path::{Path, PathBuf};
 
+/// Configuration for customizing path formatting behavior.
+///
+/// This struct allows fine-grained control over various normalization steps
+/// applied to path strings. Each field corresponds to a specific transformation
+/// that can be enabled or disabled independently.
+///
+/// # Default Behavior
+///
+/// By default, all normalization options are enabled, which provides a
+/// comprehensive cleanup and standardization of path strings. Use
+/// [`Default::default()`] to obtain the default configuration.
+///
+/// # Example
+///
+/// ```
+/// use just_fmt::PathFormatterConfig;
+///
+/// // Create a config with only backslash escaping enabled
+/// let config = PathFormatterConfig {
+///     escape_backslashes: true,
+///     ..Default::default()
+/// };
+/// ```
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
-pub struct PathFormatConfig {
+pub struct PathFormatterConfig {
     /// Whether to strip ANSI escape sequences (e.g., `\x1b[31m`, `\x1b[0m`).
     /// When the path string may contain terminal color codes, enabling this option will clean them up.
     #[cfg(feature = "strip-ansi")]
@@ -25,7 +48,7 @@ pub struct PathFormatConfig {
     pub escape_backslashes: bool,
 }
 
-impl Default for PathFormatConfig {
+impl Default for PathFormatterConfig {
     fn default() -> Self {
         Self {
             #[cfg(feature = "strip-ansi")]
@@ -50,15 +73,16 @@ impl Default for PathFormatConfig {
 /// # Examples
 ///
 /// ```
-/// # use just_fmt::fmt_path::fmt_path_str;
-/// # use just_fmt::fmt_path::FormatPathError;
+/// # use just_fmt::fmt_path_str;
+/// # use just_fmt::PathFormatterError;
 ///
-/// # fn main() -> Result<(), FormatPathError> {
+/// # fn main() -> Result<(), PathFormatterError> {
 /// assert_eq!(fmt_path_str("C:\\Users\\\\test")?, "C:/Users/test");
 /// assert_eq!(
 ///     fmt_path_str("/path/with/*unfriendly?chars")?,
 ///     "/path/with/unfriendlychars"
 /// );
+/// #[cfg(feature = "strip-ansi")]
 /// assert_eq!(fmt_path_str("\x1b[31m/path\x1b[0m")?, "/path");
 /// assert_eq!(fmt_path_str("/home/user/dir/")?, "/home/user/dir/");
 /// assert_eq!(
@@ -75,8 +99,8 @@ impl Default for PathFormatConfig {
 /// # Ok(())
 /// # }
 /// ```
-pub fn fmt_path_str(path: impl Into<String>) -> Result<String, PathFormatError> {
-    fmt_path_str_custom(path, &PathFormatConfig::default())
+pub fn fmt_path_str(path: impl Into<String>) -> Result<String, PathFormatterError> {
+    fmt_path_str_custom(path, &PathFormatterConfig::default())
 }
 
 /// Normalize an input path string into a canonical, platform‑agnostic form.
@@ -91,8 +115,8 @@ pub fn fmt_path_str(path: impl Into<String>) -> Result<String, PathFormatError> 
 /// what should be processed
 pub fn fmt_path_str_custom(
     path: impl Into<String>,
-    config: &PathFormatConfig,
-) -> Result<String, PathFormatError> {
+    config: &PathFormatterConfig,
+) -> Result<String, PathFormatterError> {
     let path_result = path.into();
     let ends_with_slash = path_result.ends_with('/') || path_result.ends_with('\\');
 
@@ -100,7 +124,7 @@ pub fn fmt_path_str_custom(
     #[cfg(feature = "strip-ansi")]
     let path_result = if config.strip_ansi {
         let cleaned = strip_ansi_escapes::strip(&path_result);
-        String::from_utf8(cleaned).map_err(PathFormatError::InvalidUtf8)?
+        String::from_utf8(cleaned).map_err(PathFormatterError::InvalidUtf8)?
     } else {
         path_result
     };
@@ -187,7 +211,7 @@ fn normalize_path(path: &Path) -> PathBuf {
 /// - strip ANSI escape sequences
 /// - remove unfriendly characters (`*`, `?`, etc.)
 /// - resolve simple `..` segments
-pub fn fmt_path(path: impl Into<PathBuf>) -> Result<PathBuf, PathFormatError> {
+pub fn fmt_path(path: impl Into<PathBuf>) -> Result<PathBuf, PathFormatterError> {
     let path_str = fmt_path_str(path.into().display().to_string())?;
     Ok(PathBuf::from(path_str))
 }
@@ -199,39 +223,39 @@ pub fn fmt_path(path: impl Into<PathBuf>) -> Result<PathBuf, PathFormatError> {
 /// what should be processed
 pub fn fmt_path_custom(
     path: impl Into<PathBuf>,
-    config: &PathFormatConfig,
-) -> Result<PathBuf, PathFormatError> {
+    config: &PathFormatterConfig,
+) -> Result<PathBuf, PathFormatterError> {
     let path_str = fmt_path_str_custom(path.into().display().to_string(), config)?;
     Ok(PathBuf::from(path_str))
 }
 
 /// Error type for path formatting operations.
 #[derive(Debug)]
-pub enum PathFormatError {
+pub enum PathFormatterError {
     /// The input string contained invalid UTF-8 after stripping ANSI escape sequences.
     InvalidUtf8(std::string::FromUtf8Error),
 }
 
-impl std::fmt::Display for PathFormatError {
+impl std::fmt::Display for PathFormatterError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PathFormatError::InvalidUtf8(e) => {
+            PathFormatterError::InvalidUtf8(e) => {
                 write!(f, "Invalid UTF-8 after ANSI stripping: {}", e)
             }
         }
     }
 }
 
-impl std::error::Error for PathFormatError {
+impl std::error::Error for PathFormatterError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            PathFormatError::InvalidUtf8(e) => Some(e),
+            PathFormatterError::InvalidUtf8(e) => Some(e),
         }
     }
 }
 
-impl From<std::string::FromUtf8Error> for PathFormatError {
+impl From<std::string::FromUtf8Error> for PathFormatterError {
     fn from(e: std::string::FromUtf8Error) -> Self {
-        PathFormatError::InvalidUtf8(e)
+        PathFormatterError::InvalidUtf8(e)
     }
 }
