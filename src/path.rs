@@ -90,8 +90,8 @@ impl Default for PathFormatterConfig {
 ///     "/home/user/file.txt"
 /// );
 /// assert_eq!(
-///     fmt_path_str("/home/my_user/DOCS/JVCS_TEST/Workspace/../Vault/")?,
-///     "/home/my_user/DOCS/JVCS_TEST/Vault/"
+///     fmt_path_str("/home/my_user/MY_PROJECT/Workspace/../Resources/")?,
+///     "/home/my_user/MY_PROJECT/Resources/"
 /// );
 /// assert_eq!(fmt_path_str("./home/file.txt")?, "home/file.txt");
 /// assert_eq!(fmt_path_str("./home/path/")?, "home/path/");
