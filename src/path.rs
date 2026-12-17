@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Configuration for customizing path formatting behavior.
 ///
@@ -95,6 +95,8 @@ impl Default for PathFormatterConfig {
 /// );
 /// assert_eq!(fmt_path_str("./home/file.txt")?, "home/file.txt");
 /// assert_eq!(fmt_path_str("./home/path/")?, "home/path/");
+/// assert_eq!(fmt_path_str("../sharp.svg")?, "../sharp.svg");
+/// assert_eq!(fmt_path_str("/..")?, "/");
 /// assert_eq!(fmt_path_str("./")?, "");
 /// # Ok(())
 /// # }
@@ -175,18 +177,25 @@ pub fn fmt_path_str_custom(
     Ok(result)
 }
 
-/// Normalize path by resolving ".." components without requiring file system access
+/// Normalize path by resolving ".." components without requiring file system access.
+///
+/// A `..` with nothing before it to pop is kept, and a `..` directly under a
+/// root or prefix is ignored, so the path never escapes its anchor.
 fn normalize_path(path: &Path) -> PathBuf {
     let mut components = Vec::new();
 
     for component in path.components() {
         match component {
-            std::path::Component::ParentDir => {
-                if !components.is_empty() {
+            Component::ParentDir => match components.last() {
+                Some(Component::Normal(_)) => {
                     components.pop();
                 }
-            }
-            std::path::Component::CurDir => {
+                Some(Component::RootDir) | Some(Component::Prefix(_)) => {}
+                _ => {
+                    components.push(component);
+                }
+            },
+            Component::CurDir => {
                 // Skip current directory components
             }
             _ => {
@@ -257,5 +266,35 @@ impl std::error::Error for PathFormatterError {
 impl From<std::string::FromUtf8Error> for PathFormatterError {
     fn from(e: std::string::FromUtf8Error) -> Self {
         PathFormatterError::InvalidUtf8(e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fmt_path_str;
+
+    #[test]
+    fn keeps_leading_parent_dirs() {
+        let test_cases = [
+            ("../sharp.svg", "../sharp.svg"),
+            ("../../a", "../../a"),
+            ("a/../../b", "../b"),
+            ("a/../b", "b"),
+            ("../", "../"),
+            ("/..", "/"),
+            ("/../a", "/a"),
+            ("../a/../b", "../b"),
+            ("./../a", "../a"),
+            ("./sharp.svg", "sharp.svg"),
+            ("./", ""),
+        ];
+
+        for (input, expected) in test_cases {
+            assert_eq!(
+                fmt_path_str(input).expect("formatting a path string succeeds"),
+                expected,
+                "Failed for input: '{input}'"
+            );
+        }
     }
 }
